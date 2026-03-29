@@ -5,7 +5,7 @@ import {
   Plus, Search, Trash2, Edit2, Save, X, Eye, EyeOff, 
   Copy, ExternalLink, Shield, Key, CreditCard, Mail, 
   Server, Globe, Terminal, Lock, MoreVertical, Filter,
-  ArrowUpDown
+  ArrowUpDown, LayoutGrid, List, AtSign, FileText
 } from 'lucide-react';
 import { Modal } from './Modal';
 
@@ -15,6 +15,7 @@ export const VaultPage = () => {
   const [filterCategory, setFilterCategory] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [editingItem, setEditingItem] = useState<any | null>(null);
   const [showValue, setShowValue] = useState(false);
   const [showEditingValue, setShowEditingValue] = useState(false);
@@ -139,17 +140,17 @@ export const VaultPage = () => {
     setVisiblePasswords(prev => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const getTypeIcon = (type: string) => {
+  const getTypeIcon = (type: string, size = 20) => {
     switch (type) {
-      case 'Account': return <Key className="text-blue-400" size={20} />;
-      case 'Secure Note': return <Lock className="text-yellow-400" size={20} />;
-      case 'Credit Card': return <CreditCard className="text-green-400" size={20} />;
-      case 'SMTP': return <Mail className="text-purple-400" size={20} />;
-      case 'SSH SERVERS': return <Terminal className="text-orange-400" size={20} />;
-      case 'API KEYS': return <Shield className="text-red-400" size={20} />;
-      case 'EMAILS': return <Mail className="text-indigo-400" size={20} />;
-      case 'LINKS': return <Globe className="text-cyan-400" size={20} />;
-      default: return <Server className="text-gray-400" size={20} />;
+      case 'Account': return <Key className="text-blue-400" size={size} />;
+      case 'Secure Note': return <FileText className="text-yellow-400" size={size} />;
+      case 'Credit Card': return <CreditCard className="text-green-400" size={size} />;
+      case 'SMTP': return <Mail className="text-purple-400" size={size} />;
+      case 'SSH SERVERS': return <Terminal className="text-orange-400" size={size} />;
+      case 'API KEYS': return <Shield className="text-red-400" size={size} />;
+      case 'EMAILS': return <AtSign className="text-indigo-400" size={size} />;
+      case 'LINKS': return <Globe className="text-cyan-400" size={size} />;
+      default: return <Server className="text-gray-400" size={size} />;
     }
   };
 
@@ -203,45 +204,66 @@ export const VaultPage = () => {
             <ArrowUpDown size={18} />
             <span className="hidden sm:inline">{sortOrder === 'asc' ? 'A-Z' : 'Z-A'}</span>
           </button>
+          <div className="flex bg-slate-900/50 border border-slate-700 rounded-lg p-1">
+            <button
+              onClick={() => setViewMode('grid')}
+              className={`p-1.5 rounded transition-all ${viewMode === 'grid' ? 'bg-slate-700 text-white' : 'text-gray-400 hover:text-white'}`}
+              title="Grid View"
+            >
+              <LayoutGrid size={18} />
+            </button>
+            <button
+              onClick={() => setViewMode('list')}
+              className={`p-1.5 rounded transition-all ${viewMode === 'list' ? 'bg-slate-700 text-white' : 'text-gray-400 hover:text-white'}`}
+              title="List View"
+            >
+              <List size={18} />
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Grid of Items */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      {/* Grid/List of Items */}
+      <div className={viewMode === 'grid' ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" : "flex flex-col gap-4"}>
         {filteredItems.map((item) => (
           <div 
             key={item._id} 
-            className="group bg-slate-800/40 hover:bg-slate-800/60 border border-slate-700/50 hover:border-blue-500/50 rounded-xl p-5 transition-all duration-300 shadow-sm hover:shadow-xl hover:shadow-blue-900/10 flex flex-col"
+            className={`group bg-slate-800/40 hover:bg-slate-800/60 border border-slate-700/50 hover:border-blue-500/50 rounded-xl p-5 transition-all duration-300 shadow-sm hover:shadow-xl hover:shadow-blue-900/10 ${viewMode === 'list' ? 'flex flex-col md:flex-row md:items-center gap-4' : 'flex flex-col'}`}
           >
-            <div className="flex justify-between items-start mb-4">
+            <div className={`flex justify-between items-start ${viewMode === 'list' ? 'md:w-1/4 md:mb-0 mb-4' : 'mb-4'}`}>
               <div className="flex items-center gap-3">
                 <div className="p-2.5 bg-slate-900 rounded-lg group-hover:bg-slate-950 transition-colors">
                   {getTypeIcon(item.type || 'Account')}
                 </div>
                 <div>
                   <h3 className="font-bold text-white truncate max-w-[150px]">{item.name}</h3>
-                  <span className="text-[10px] uppercase tracking-wider text-gray-500 font-bold">{item.type || 'Account'}</span>
+                  <span className="text-[10px] uppercase tracking-wider text-gray-500 font-bold flex items-center gap-1 mt-0.5">
+                    {getTypeIcon(item.type || 'Account', 12)}
+                    {item.type || 'Account'}
+                  </span>
                 </div>
               </div>
-              <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                <button 
-                  onClick={() => setEditingItem(item)} 
-                  className="p-1.5 text-gray-400 hover:text-blue-400 hover:bg-blue-400/10 rounded transition-all"
-                  title="Edit"
-                >
-                  <Edit2 size={16} />
-                </button>
-                <button 
-                  onClick={() => setItemToDelete({ id: item._id, name: item.name })} 
-                  className="p-1.5 text-gray-400 hover:text-red-400 hover:bg-red-400/10 rounded transition-all"
-                  title="Delete"
-                >
-                  <Trash2 size={16} />
-                </button>
-              </div>
+              {viewMode === 'grid' && (
+                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <button 
+                    onClick={() => setEditingItem(item)} 
+                    className="p-1.5 text-gray-400 hover:text-blue-400 hover:bg-blue-400/10 rounded transition-all"
+                    title="Edit"
+                  >
+                    <Edit2 size={16} />
+                  </button>
+                  <button 
+                    onClick={() => setItemToDelete({ id: item._id, name: item.name })} 
+                    className="p-1.5 text-gray-400 hover:text-red-400 hover:bg-red-400/10 rounded transition-all"
+                    title="Delete"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              )}
             </div>
 
-            <div className="space-y-3 flex-1">
+            <div className={`space-y-3 flex-1 ${viewMode === 'list' ? 'md:space-y-0 md:grid md:grid-cols-3 md:gap-4' : ''}`}>
               {item.username && (
                 <div className="flex items-center justify-between group/field">
                   <div className="text-sm">
@@ -317,17 +339,41 @@ export const VaultPage = () => {
               )}
             </div>
 
-            {item.notes && (
+            {item.notes && viewMode === 'grid' && (
               <div className="mt-4 pt-4 border-t border-slate-700/50">
                 <p className="text-xs text-gray-500 italic line-clamp-2">{item.notes}</p>
               </div>
             )}
             
-            <div className="mt-4 flex items-center justify-between">
-              <span className="px-2 py-0.5 bg-slate-900 rounded text-[10px] text-gray-400 font-bold uppercase border border-slate-700">
-                {item.category || 'General'}
-              </span>
-            </div>
+            {viewMode === 'grid' ? (
+              <div className="mt-4 flex items-center justify-between">
+                <span className="px-2 py-0.5 bg-slate-900 rounded text-[10px] text-gray-400 font-bold uppercase border border-slate-700">
+                  {item.category || 'General'}
+                </span>
+              </div>
+            ) : (
+              <div className="flex items-center justify-end gap-3 md:w-1/4 mt-4 md:mt-0">
+                <span className="px-2 py-0.5 bg-slate-900 rounded text-[10px] text-gray-400 font-bold uppercase border border-slate-700 hidden md:inline-block">
+                  {item.category || 'General'}
+                </span>
+                <div className="flex gap-1 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
+                  <button 
+                    onClick={() => setEditingItem(item)} 
+                    className="p-1.5 text-gray-400 hover:text-blue-400 hover:bg-blue-400/10 rounded transition-all"
+                    title="Edit"
+                  >
+                    <Edit2 size={16} />
+                  </button>
+                  <button 
+                    onClick={() => setItemToDelete({ id: item._id, name: item.name })} 
+                    className="p-1.5 text-gray-400 hover:text-red-400 hover:bg-red-400/10 rounded transition-all"
+                    title="Delete"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         ))}
       </div>

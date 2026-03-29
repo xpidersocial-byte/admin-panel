@@ -155,10 +155,22 @@ export const TerminalPage = () => {
       const data = await response.json();
 
       if (term) {
-        if (data.stdout) term.write(data.stdout);
-        if (data.stderr) term.write(`\x1b[1;31m${data.stderr}\x1b[0m`);
-        if (!data.success && data.message) term.writeln(`\x1b[1;31mError: ${data.message}\x1b[0m`);
-        term.writeln('');
+        if (data.stdout) {
+          term.write(data.stdout);
+          if (!data.stdout.endsWith('\n') && !data.stdout.endsWith('\r')) {
+            term.writeln('');
+          }
+        }
+        
+        if (data.stderr) {
+          term.write(`\x1b[1;31m${data.stderr}\x1b[0m`);
+          if (!data.stderr.endsWith('\n') && !data.stderr.endsWith('\r')) {
+            term.writeln('');
+          }
+        } else if (!data.success && data.message) {
+          // Only show generic message if there's no specific stderr
+          term.writeln(`\x1b[1;31mError: ${data.message}\x1b[0m`);
+        }
       }
 
       // Sync CWD if it was a CD command or just to be sure

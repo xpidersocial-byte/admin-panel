@@ -92,7 +92,7 @@ export const LogsSidebar = () => {
       </div>
 
       {stats ? (
-        <div className="p-3 space-y-3 overflow-hidden text-[10px]">
+        <div className="p-3 space-y-3 overflow-y-auto text-[10px]">
           {/* OS Info */}
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-emerald-500 border-b border-slate-800/50 pb-1 mb-1">
@@ -122,90 +122,100 @@ export const LogsSidebar = () => {
           </div>
 
           {/* CPU Info */}
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-emerald-500 border-b border-slate-800/50 pb-1 mb-1">
-              <Cpu size={12} />
-              <span className="font-bold uppercase tracking-wider">CPU</span>
-            </div>
+          {shouldShow(stats.cpu.model) || shouldShow(stats.cpu.cores) ? (
             <div className="space-y-1">
-              {shouldShow(stats.cpu.model) && (
-                <div className="text-white font-mono truncate opacity-80" title={stats.cpu.model}>
-                  {stats.cpu.model}
-                </div>
-              )}
-              <div className="flex justify-between items-center">
-                <span className="text-gray-500">Cores / Load</span>
-                <div className="flex items-center gap-2">
-                  <span className="text-white font-mono">{stats.cpu.cores}</span>
-                  <div className="flex gap-1">
-                    {stats.cpu.load.map((l, i) => (
-                      <span key={i} className="text-[9px] text-emerald-400 font-mono">
-                        {l.toFixed(1)}{i < 2 ? '/' : ''}
-                      </span>
-                    ))}
+              <div className="flex items-center gap-2 text-emerald-500 border-b border-slate-800/50 pb-1 mb-1">
+                <Cpu size={12} />
+                <span className="font-bold uppercase tracking-wider">CPU</span>
+              </div>
+              <div className="space-y-1">
+                {shouldShow(stats.cpu.model) && (
+                  <div className="text-white font-mono truncate opacity-80" title={stats.cpu.model}>
+                    {stats.cpu.model}
                   </div>
-                </div>
+                )}
+                {shouldShow(stats.cpu.cores) && stats.cpu.load && stats.cpu.load.length > 0 && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-500">Cores / Load</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-white font-mono">{stats.cpu.cores}</span>
+                      <div className="flex gap-1">
+                        {stats.cpu.load.map((l, i) => (
+                          <span key={i} className="text-[9px] text-emerald-400 font-mono">
+                            {l.toFixed(1)}{i < 2 ? '/' : ''}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
-          </div>
+          ) : null}
 
           {/* Memory Info */}
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-emerald-500 border-b border-slate-800/50 pb-1 mb-1">
-              <Database size={12} />
-              <span className="font-bold uppercase tracking-wider">Memory</span>
-            </div>
+          {stats.memory && stats.memory.total > 0 ? (
             <div className="space-y-1">
-              <div className="flex justify-between items-center">
-                <span className="text-gray-500">Used</span>
-                <span className="text-white font-mono">{formatBytes(stats.memory.used)} / {formatBytes(stats.memory.total)}</span>
+              <div className="flex items-center gap-2 text-emerald-500 border-b border-slate-800/50 pb-1 mb-1">
+                <Database size={12} />
+                <span className="font-bold uppercase tracking-wider">Memory</span>
               </div>
-              <div className="w-full bg-slate-900 border border-slate-800 rounded-full h-1 overflow-hidden">
-                <div 
-                  className="bg-emerald-500 h-full transition-all duration-500" 
-                  style={{ width: `${(stats.memory.used / stats.memory.total) * 100}%` }}
-                />
+              <div className="space-y-1">
+                <div className="flex justify-between items-center">
+                  <span className="text-gray-500">Used</span>
+                  <span className="text-white font-mono">{formatBytes(stats.memory.used)} / {formatBytes(stats.memory.total)}</span>
+                </div>
+                <div className="w-full bg-slate-900 border border-slate-800 rounded-full h-1 overflow-hidden">
+                  <div 
+                    className="bg-emerald-500 h-full transition-all duration-500" 
+                    style={{ width: `${(stats.memory.used / stats.memory.total) * 100}%` }}
+                  />
+                </div>
               </div>
             </div>
-          </div>
+          ) : null}
 
           {/* Storage Info */}
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-emerald-500 border-b border-slate-800/50 pb-1 mb-1">
-              <HardDrive size={12} />
-              <span className="font-bold uppercase tracking-wider">Storage</span>
-            </div>
+          {shouldShow(stats.storage.used) && shouldShow(stats.storage.size) ? (
             <div className="space-y-1">
-              <div className="flex justify-between items-center">
-                <span className="text-gray-500">Root (/)</span>
-                <span className="text-white font-mono">{stats.storage.used} / {stats.storage.size}</span>
+              <div className="flex items-center gap-2 text-emerald-500 border-b border-slate-800/50 pb-1 mb-1">
+                <HardDrive size={12} />
+                <span className="font-bold uppercase tracking-wider">Storage</span>
               </div>
-              <div className="w-full bg-slate-900 border border-slate-800 rounded-full h-1 overflow-hidden">
-                <div 
-                  className="bg-emerald-500 h-full transition-all duration-500" 
-                  style={{ width: stats.storage.percent }}
-                />
+              <div className="space-y-1">
+                <div className="flex justify-between items-center">
+                  <span className="text-gray-500">Root (/)</span>
+                  <span className="text-white font-mono">{stats.storage.used} / {stats.storage.size}</span>
+                </div>
+                <div className="w-full bg-slate-900 border border-slate-800 rounded-full h-1 overflow-hidden">
+                  <div 
+                    className="bg-emerald-500 h-full transition-all duration-500" 
+                    style={{ width: stats.storage.percent }}
+                  />
+                </div>
               </div>
             </div>
-          </div>
+          ) : null}
 
           {/* Network Info */}
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-emerald-500 border-b border-slate-800/50 pb-1 mb-1">
-              <Globe size={12} />
-              <span className="font-bold uppercase tracking-wider">Network</span>
-            </div>
+          {stats.network && Object.keys(stats.network).length > 0 ? (
             <div className="space-y-1">
-              {Object.entries(stats.network).slice(0, 2).map(([name, interfaces]: [string, any]) => (
-                <div key={name} className="flex justify-between items-center gap-2">
-                  <span className="text-[9px] text-gray-500 font-bold truncate max-w-[60px]">{name}</span>
-                  {interfaces.slice(0, 1).map((iface: any, idx: number) => (
-                    <span key={idx} className="text-[9px] text-white font-mono truncate">{iface.address}</span>
-                  ))}
-                </div>
-              ))}
+              <div className="flex items-center gap-2 text-emerald-500 border-b border-slate-800/50 pb-1 mb-1">
+                <Globe size={12} />
+                <span className="font-bold uppercase tracking-wider">Network</span>
+              </div>
+              <div className="space-y-1">
+                {Object.entries(stats.network).slice(0, 2).map(([name, interfaces]: [string, any]) => (
+                  <div key={name} className="flex justify-between items-center gap-2">
+                    <span className="text-[9px] text-gray-500 font-bold truncate max-w-[60px]">{name}</span>
+                    {interfaces.slice(0, 1).map((iface: any, idx: number) => (
+                      <span key={idx} className="text-[9px] text-white font-mono truncate">{iface.address}</span>
+                    ))}
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
+          ) : null}
         </div>
       ) : (
         <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-4">

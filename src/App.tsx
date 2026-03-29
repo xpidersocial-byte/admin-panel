@@ -20,6 +20,8 @@ import { SmtpPage } from './components/SmtpPage';
 import { TerminalPage } from './components/TerminalPage';
 import { CloudStoragePage } from './components/CloudStoragePage';
 import { GDriveStoragePage } from './components/GDriveStoragePage';
+import { MongoDbClusterPage } from './components/MongoDbClusterPage';
+import { DashboardPage } from './components/DashboardPage';
 
 function Dashboard() {
   const { setIsLoading } = useLoading();
@@ -29,6 +31,7 @@ function Dashboard() {
   const [socialSubView, setSocialSubView] = useState<'automation' | 'inbox' | 'analytics' | 'telegram' | 'facebook'>('automation');
   const [smtpSubView, setSmtpSubView] = useState<'accounts' | 'send'>('accounts');
   const [cloudSubView, setCloudSubView] = useState<'mega' | 'gdrive'>('mega');
+  const [dbSubView, setDbSubView] = useState<'single' | 'cluster'>('cluster');
 
   const navigateToTasks = (sub: 'all' | 'active' | 'finished') => {
     setTaskSubView(sub);
@@ -50,6 +53,11 @@ function Dashboard() {
     setActivePage('cloud');
   };
 
+  const navigateToDb = (sub: 'single' | 'cluster') => {
+    setDbSubView(sub);
+    setActivePage('database');
+  };
+
   const simulateLoading = () => {
     setIsLoading(true);
     addLog('Simulated action started');
@@ -60,27 +68,51 @@ function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-900 text-white flex flex-col dark">
+    <div className="h-[100dvh] bg-gray-900 text-white flex flex-col dark">
       {/* Top Bar */}
-      <header className="bg-slate-800 shadow-sm p-4 flex justify-between items-center">
+      <header className="sticky top-0 z-50 bg-slate-800 shadow-sm p-4 flex justify-between items-center overflow-x-auto">
         <div className="flex items-center gap-6">
-          <div className="font-bold text-xl">Admin Panel</div>
-          <nav className="hidden md:flex items-center gap-4">
+          <div className="font-bold text-xl shrink-0">Admin Panel</div>
+          <nav className="flex items-center gap-2 md:gap-4">
             <button 
               onClick={() => setActivePage('dashboard')}
-              className={`text-xs font-bold uppercase tracking-widest px-3 py-1 rounded transition-colors ${activePage === 'dashboard' ? 'bg-slate-700 text-white' : 'text-gray-400 hover:text-white'}`}
+              className={`text-xs font-bold uppercase tracking-widest px-3 py-1 rounded transition-colors whitespace-nowrap ${activePage === 'dashboard' ? 'bg-slate-700 text-white' : 'text-gray-400 hover:text-white'}`}
             >
               Dashboard
             </button>
             <button 
               onClick={() => setActivePage('terminal')}
-              className={`text-xs font-bold uppercase tracking-widest px-3 py-1 rounded transition-colors ${activePage === 'terminal' ? 'bg-slate-700 text-white' : 'text-gray-400 hover:text-white'}`}
+              className={`text-xs font-bold uppercase tracking-widest px-3 py-1 rounded transition-colors whitespace-nowrap ${activePage === 'terminal' ? 'bg-slate-700 text-white' : 'text-gray-400 hover:text-white'}`}
             >
               Terminal
             </button>
+            <button 
+              onClick={() => navigateToCloud('mega')}
+              className={`text-xs font-bold uppercase tracking-widest px-3 py-1 rounded transition-colors whitespace-nowrap ${activePage === 'cloud' ? 'bg-slate-700 text-white' : 'text-gray-400 hover:text-white'}`}
+            >
+              Cloud
+            </button>
+            <button 
+              onClick={() => navigateToSmtp('accounts')}
+              className={`text-xs font-bold uppercase tracking-widest px-3 py-1 rounded transition-colors whitespace-nowrap ${activePage === 'smtp' ? 'bg-slate-700 text-white' : 'text-gray-400 hover:text-white'}`}
+            >
+              SMTP
+            </button>
+            <button 
+              onClick={() => setActivePage('vault')}
+              className={`text-xs font-bold uppercase tracking-widest px-3 py-1 rounded transition-colors whitespace-nowrap ${activePage === 'vault' ? 'bg-slate-700 text-white' : 'text-gray-400 hover:text-white'}`}
+            >
+              Vault
+            </button>
+            <button 
+              onClick={() => navigateToTasks('active')}
+              className={`text-xs font-bold uppercase tracking-widest px-3 py-1 rounded transition-colors whitespace-nowrap ${activePage === 'tasks' ? 'bg-slate-700 text-white' : 'text-gray-400 hover:text-white'}`}
+            >
+              Tasks
+            </button>
           </nav>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 shrink-0 ml-4">
           <Bell size={20} className="text-gray-300" />
           <User size={20} className="text-gray-300" />
         </div>
@@ -246,6 +278,40 @@ function Dashboard() {
                 </div>
               </div>
             </>
+          ) : activePage === 'database' ? (
+            <>
+              <div className="p-4 border-b border-slate-800 flex items-center gap-2">
+                <Database className="text-emerald-500" size={20} />
+                <span className="font-bold uppercase tracking-wider text-sm">Database Menu</span>
+              </div>
+              <div className="flex-1 overflow-y-auto p-4 space-y-2">
+                <button 
+                  onClick={() => setDbSubView('single')}
+                  className={`flex items-center gap-3 p-3 rounded hover:bg-slate-800 w-full transition-colors ${dbSubView === 'single' ? 'bg-slate-800 text-emerald-500' : 'text-gray-400'}`}
+                >
+                  <Database size={18} /> SINGLE DB
+                </button>
+                <button 
+                  onClick={() => setDbSubView('cluster')}
+                  className={`flex items-center gap-3 p-3 rounded hover:bg-slate-800 w-full transition-colors ${dbSubView === 'cluster' ? 'bg-slate-800 text-emerald-500' : 'text-gray-400'}`}
+                >
+                  <Server size={18} /> MONGODB CLUSTER
+                </button>
+                <div className="bg-slate-900/50 p-3 rounded border border-slate-800 mt-4">
+                  <h4 className="text-xs font-bold text-gray-500 uppercase mb-2">DB Status</h4>
+                  <div className="space-y-2">
+                    <div className="flex justify-between text-xs">
+                      <span className="text-gray-400">Single DB</span>
+                      <span className="text-green-400 font-mono">ACTIVE</span>
+                    </div>
+                    <div className="flex justify-between text-xs">
+                      <span className="text-gray-400">Cluster</span>
+                      <span className="text-emerald-400 font-mono">READY</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </>
           ) : (
             <>
               <div className="p-4 border-b border-slate-800 flex items-center gap-2">
@@ -302,28 +368,14 @@ function Dashboard() {
         </aside>
 
         {/* Main Content */}
-        <main className="flex-1 p-4 md:p-8 bg-gray-900 overflow-y-auto pb-24">
-          {activePage === 'dashboard' && (
-            <>
-              <header className="mb-8 flex justify-between items-center">
-                <h1 className="text-3xl font-bold text-white">Dashboard</h1>
-                <button 
-                  onClick={simulateLoading}
-                  className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-                >
-                  Simulate Action
-                </button>
-              </header>
-              <div className="bg-slate-800 p-6 rounded-lg shadow">
-                <p className="text-gray-300">Welcome to your admin panel. Firebase and PWA setup coming soon.</p>
-              </div>
-            </>
-          )}
+        <main className="flex-1 p-4 md:p-8 bg-gray-900 overflow-y-auto">
+          {activePage === 'dashboard' && <DashboardPage />}
           {activePage === 'account' && <AccountPage />}
           {activePage === 'vault' && <VaultPage />}
           {activePage === 'tasks' && <TasksPage initialSubView={taskSubView} />}
           {activePage === 'security' && <SecurityPage />}
-          {activePage === 'database' && <DatabasePage />}
+          {activePage === 'database' && dbSubView === 'single' && <DatabasePage />}
+          {activePage === 'database' && dbSubView === 'cluster' && <MongoDbClusterPage />}
           {activePage === 'social' && <SocialPage initialSubView={socialSubView} />}
           {activePage === 'cloud' && cloudSubView === 'mega' && <CloudStoragePage />}
           {activePage === 'cloud' && cloudSubView === 'gdrive' && <GDriveStoragePage />}
@@ -337,7 +389,7 @@ function Dashboard() {
       </div>
 
       {/* Footer Bar / Mobile Menu */}
-      <footer className="fixed bottom-0 left-0 right-0 bg-slate-900 border-t border-slate-700 p-2 z-50 overflow-x-auto">
+      <footer className="sticky bottom-0 z-50 bg-slate-900 border-t border-slate-700 p-2 overflow-x-auto">
         <div className="flex justify-start md:justify-around items-center min-w-max px-4 gap-4">
           <button 
             onClick={() => setActivePage('dashboard')}
@@ -345,38 +397,6 @@ function Dashboard() {
           >
             <LayoutDashboard size={20} />
             <span className="text-[10px] uppercase font-bold">Home</span>
-          </button>
-          
-          <button 
-            onClick={() => setActivePage('vault')}
-            className={`flex flex-col items-center gap-1 p-2 rounded transition-colors ${activePage === 'vault' ? 'text-blue-500' : 'text-gray-400 hover:text-white'}`}
-          >
-            <Shield size={20} />
-            <span className="text-[10px] uppercase font-bold">Vault</span>
-          </button>
-
-          <button 
-            onClick={() => setActivePage('cloud')}
-            className={`flex flex-col items-center gap-1 p-2 rounded transition-colors ${activePage === 'cloud' ? 'text-blue-500' : 'text-gray-400 hover:text-white'}`}
-          >
-            <Cloud size={20} />
-            <span className="text-[10px] uppercase font-bold">Cloud</span>
-          </button>
-
-          <button 
-            onClick={() => navigateToTasks('active')}
-            className={`flex flex-col items-center gap-1 p-2 rounded transition-colors ${activePage === 'tasks' && taskSubView === 'active' ? 'text-blue-500' : 'text-gray-400 hover:text-white'}`}
-          >
-            <CheckSquare size={20} />
-            <span className="text-[10px] uppercase font-bold">TASK</span>
-          </button>
-
-          <button 
-            onClick={() => navigateToTasks('finished')}
-            className={`flex flex-col items-center gap-1 p-2 rounded transition-colors ${activePage === 'tasks' && taskSubView === 'finished' ? 'text-blue-500' : 'text-gray-400 hover:text-white'}`}
-          >
-            <CheckCircle size={20} className={activePage === 'tasks' && taskSubView === 'finished' ? 'text-green-500' : ''} />
-            <span className="text-[10px] uppercase font-bold">FINISH</span>
           </button>
 
           <button 
@@ -417,14 +437,6 @@ function Dashboard() {
           >
             <Zap size={20} />
             <span className="text-[10px] uppercase font-bold">Social</span>
-          </button>
-
-          <button 
-            onClick={() => navigateToSmtp('accounts')}
-            className={`flex flex-col items-center gap-1 p-2 rounded transition-colors ${activePage === 'smtp' ? 'text-indigo-500' : 'text-gray-400 hover:text-white'}`}
-          >
-            <Server size={20} />
-            <span className="text-[10px] uppercase font-bold">SMTP</span>
           </button>
 
           <button 

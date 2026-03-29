@@ -10,6 +10,10 @@ import fs from "fs/promises";
 import { exec } from "child_process";
 import { promisify } from "util";
 import os from "os";
+import nodemailer from "nodemailer";
+import { google } from "googleapis";
+import multer from "multer";
+import fsSync from "fs";
 
 const execAsync = promisify(exec);
 
@@ -40,6 +44,186 @@ async function startServer() {
   app.use("/api/", limiter);
 
   app.use(express.json());
+
+  // --- Google Drive Integration ---
+  const GDRIVE_TOKEN_PATH = path.join(process.cwd(), 'gdrive-tokens.json');
+  const upload = multer({ dest: os.tmpdir() });
+
+  function getGoogleOAuthClient(req: express.Request) {
+    const redirectUri = `${req.protocol}://${req.get('host')}/auth/google/callback`;
+    return new google.auth.OAuth2(
+      process.env.GOOGLE_CLIENT_ID,
+      process.env.GOOGLE_CLIENT_SECRET,
+      redirectUri
+    );
+  }
+
+  app.get('/api/auth/google/url', (req, res) => {
+    try {
+      if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
+        return res.status(500).json({ error: 'Google OAuth credentials not configured' });
+      }
+      const oauth2Client = getGoogleOAuthClient(req);
+      const url = oauth2Client.generateAuthUrl({
+        access_type: 'offline',
+        scope: ['https://www.googleapis.com/auth/drive.file', 'https://www.googleapis.com/auth/drive.readonly'],
+        prompt: 'consent'
+      });
+      res.json({ url });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get('/auth/google/callback', async (req, res) => {
+    const { code } = req.query;
+    try {
+      const oauth2Client = getGoogleOAuthClient(req);
+      const { tokens } = await oauth2Client.getToken(code as string);
+      fsSync.writeFileSync(GDRIVE_TOKEN_PATH, JSON.stringify(tokens));
+      res.send(`
+        <html>
+          <body>
+            <script>
+              if (window.opener) {
+                window.opener.postMessage({ type: 'OAUTH_AUTH_SUCCESS' }, '*');
+                window.close();
+              } else {
+                window.location.href = '/';
+              }
+            </script>
+            <p>Authentication successful. This window should close automatically.</p>
+          </body>
+        </html>
+      `);
+    } catch (error) {
+      console.error('Google Auth Error:', error);
+      res.status(500).send('Authentication failed');
+    }
+  });
+
+  app.get('/api/gdrive/status', async (req, res) => {
+    if (!fsSync.existsSync(GDRIVE_TOKEN_PATH)) {
+      return res.json({ connected: false });
+    }
+    try {
+      const drive = await getDriveClient();
+      const about = await drive.about.get({ fields: 'user, storageQuota' });
+      res.json({
+        connected: true,
+        user: about.data.user,
+        storageQuota: about.data.storageQuota
+      });
+    } catch (error) {
+      res.json({ connected: false });
+    }
+  });
+
+  async function getDriveClient() {
+    if (!fsSync.existsSync(GDRIVE_TOKEN_PATH)) throw new Error('Not authenticated with Google Drive');
+    const tokens = JSON.parse(fsSync.readFileSync(GDRIVE_TOKEN_PATH, 'utf-8'));
+    const oauth2Client = new google.auth.OAuth2(
+      process.env.GOOGLE_CLIENT_ID,
+      process.env.GOOGLE_CLIENT_SECRET
+    );
+    oauth2Client.setCredentials(tokens);
+    return google.drive({ version: 'v3', auth: oauth2Client });
+  }
+
+  app.get('/api/gdrive/buckets', async (req, res) => {
+    try {
+      const drive = await getDriveClient();
+      const response = await drive.files.list({
+        q: "mimeType='application/vnd.google-apps.folder' and trashed=false",
+        fields: 'files(id, name, createdTime)',
+        spaces: 'drive',
+      });
+      const buckets = response.data.files?.map(f => ({
+        id: f.id,
+        name: f.name,
+        createdAt: f.createdTime
+      })) || [];
+      res.json({ success: true, buckets });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  app.post('/api/gdrive/buckets', async (req, res) => {
+    try {
+      const { name } = req.body;
+      const drive = await getDriveClient();
+      const fileMetadata = {
+        name,
+        mimeType: 'application/vnd.google-apps.folder',
+      };
+      const folder = await drive.files.create({
+        requestBody: fileMetadata,
+        fields: 'id, name, createdTime',
+      });
+      res.json({ success: true, bucket: folder.data });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  app.get('/api/gdrive/buckets/:id/files', async (req, res) => {
+    try {
+      const folderId = req.params.id;
+      const drive = await getDriveClient();
+      const response = await drive.files.list({
+        q: `'${folderId}' in parents and trashed=false`,
+        fields: 'files(id, name, mimeType, size, createdTime)',
+      });
+      res.json({ success: true, files: response.data.files || [] });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  app.post('/api/gdrive/buckets/:id/files', upload.single('file'), async (req, res) => {
+    try {
+      const folderId = req.params.id;
+      const file = req.file;
+      if (!file) return res.status(400).json({ success: false, message: 'No file uploaded' });
+
+      const drive = await getDriveClient();
+      const fileMetadata = {
+        name: file.originalname,
+        parents: [folderId],
+      };
+      const media = {
+        mimeType: file.mimetype,
+        body: fsSync.createReadStream(file.path),
+      };
+
+      const uploadedFile = await drive.files.create({
+        requestBody: fileMetadata,
+        media: media,
+        fields: 'id, name, size',
+      });
+
+      // Clean up temp file
+      fsSync.unlinkSync(file.path);
+
+      res.json({ success: true, file: uploadedFile.data });
+    } catch (error: any) {
+      if (req.file) fsSync.unlinkSync(req.file.path);
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  app.delete('/api/gdrive/files/:id', async (req, res) => {
+    try {
+      const fileId = req.params.id;
+      const drive = await getDriveClient();
+      await drive.files.delete({ fileId });
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+  // --- End Google Drive Integration ---
 
   // API route for database connection check
   app.post("/api/check-db-connection", async (req, res) => {
@@ -340,8 +524,21 @@ async function startServer() {
 
   app.get("/api/system/stats", async (req, res) => {
     try {
-      const { stdout: dfOut } = await execAsync("df -h / --output=size,used,avail,pcent | tail -1");
-      const [size, used, avail, pcent] = dfOut.trim().split(/\s+/);
+      let size = "N/A", used = "N/A", avail = "N/A", pcent = "0%";
+      try {
+        const { stdout: dfOut } = await execAsync("df -h / | tail -1");
+        const parts = dfOut.trim().split(/\s+/);
+        if (parts.length >= 5) {
+          // Standard df output: Filesystem Size Used Avail Use% Mounted on
+          // e.g. /dev/sda1 50G 10G 40G 20% /
+          size = parts[1];
+          used = parts[2];
+          avail = parts[3];
+          pcent = parts[4];
+        }
+      } catch (e) {
+        // Ignore df errors and use N/A
+      }
 
       const stats = {
         os: {
@@ -374,6 +571,68 @@ async function startServer() {
       res.json({ success: true, stats });
     } catch (error) {
       res.status(500).json({ success: false, message: "Failed to fetch system stats" });
+    }
+  });
+
+  app.post("/api/smtp/test", async (req, res) => {
+    const { host, port, user, pass, encryption } = req.body;
+    
+    if (!host || !port) {
+      return res.status(400).json({ success: false, message: "Host and port are required" });
+    }
+
+    try {
+      const transporter = nodemailer.createTransport({
+        host,
+        port: Number(port),
+        secure: encryption === 'SSL' || Number(port) === 465, // true for 465, false for other ports
+        auth: user ? {
+          user,
+          pass: pass || ''
+        } : undefined,
+        tls: encryption === 'TLS' ? {
+          rejectUnauthorized: false
+        } : undefined
+      });
+
+      await transporter.verify();
+      res.json({ success: true, message: "Connection successful" });
+    } catch (error: any) {
+      res.json({ success: false, message: error.message || "Failed to connect to SMTP server" });
+    }
+  });
+
+  app.post("/api/smtp/send", async (req, res) => {
+    const { host, port, user, pass, encryption, to, subject, message } = req.body;
+    
+    if (!host || !port || !to || !message) {
+      return res.status(400).json({ success: false, message: "Missing required fields" });
+    }
+
+    try {
+      const transporter = nodemailer.createTransport({
+        host,
+        port: Number(port),
+        secure: encryption === 'SSL' || Number(port) === 465,
+        auth: user ? {
+          user,
+          pass: pass || ''
+        } : undefined,
+        tls: encryption === 'TLS' ? {
+          rejectUnauthorized: false
+        } : undefined
+      });
+
+      const info = await transporter.sendMail({
+        from: user || 'noreply@example.com',
+        to,
+        subject: subject || 'No Subject',
+        text: message
+      });
+
+      res.json({ success: true, messageId: info.messageId });
+    } catch (error: any) {
+      res.json({ success: false, message: error.message || "Failed to send email" });
     }
   });
 
