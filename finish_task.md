@@ -1,0 +1,14 @@
+# Finished Tasks
+- [x] the footer, make the footer tha its actually a menu from side menu, i mean side menu inside it is another menu, but placed in the footer.. like task,then menu for finish task
+- [x] on the side menu add SECURITY, inside it is we IMPLEMENT security on this website that it cannot be hacked, inject etc
+- [x] what i mean on the  menu from footbat is acually the menu in footbar is related to the side menu, like it has relationship
+- [x] the Vault, use your initiative fix it, remodel it.. make it professional
+- [x] the footer menu, see we need to fix that, make it like this, like example.. side menu is AI-TASK, when i click it, it will show another menu for the AI-TASK, like the TASK,FINISH
+- [x] also make the robots.txt cannot be crawled, to prevent leaking our data of website its private
+- [x] can you move all the SIDE MENU ITEMS in the FOOTER MENU,
+- [x] Repurpose the SIDE BAR for Data Validation (Navigation moved to Footer)
+- [x] Add SOCIAL to Footer Menu with a contextual Sidebar for SOCIAL and CAMPAIGNS
+- [x] Add SMTP ACCOUNTS to Footer Menu with a contextual Sidebar for SMTP management
+- [x] Rename Marketing to Social in the footer navigation
+- [x] Remove Mongo menu from the footer navigation
+- [x] Add TERMINAL to the top bar with a functional server terminal

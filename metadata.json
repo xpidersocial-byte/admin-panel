@@ -1,0 +1,5 @@
+{
+  "name": "Admin Panel Pro",
+  "description": "A PWA-ready admin panel with offline support and Firebase integration.",
+  "requestFramePermissions": []
+}
